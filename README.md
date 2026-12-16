@@ -53,14 +53,26 @@ Exit codes: `0` success, `1` unreadable or invalid input file, `2` wrong usage.
 ```
 
 Import `postman/rebooking-copilot.postman_collection.json` (variable `baseUrl`, default
-`http://localhost:8080`) and send the nine requests in order; the ones that matter carry assertions.
+`http://localhost:8080`) and send the nine requests in order, or use "Run collection": the ones that
+matter carry assertions.
 
-| Request | What it shows |
-|---|---|
-| `GET /health` | server up, fare snapshot time and offer count |
-| `GET /recommendations` | reviews the fixture bookings the server was started with |
-| `POST /recommendations` | body is one booking, an array, or `{"pnrs": [...]}`; returns the recommendations (`REBOOK`, `NEEDS_REVIEW`) |
-| `POST /recommendations?all=true` | also returns the bookings we keep, with the reason each offer was dropped |
+The endpoints: `POST /recommendations` takes one booking, an array, or `{"pnrs": [...]}` and returns the
+recommendations (`REBOOK`, `NEEDS_REVIEW`); with `?all=true` it also returns the bookings we keep, with
+the reason each offer was dropped.
+
+| # | Request | What it does | Expected |
+|---|---|---|---|
+| 1 | `GET /health` | liveness check and the fare snapshot in use | `200`, snapshot time, 6 offers |
+| 2 | `GET /recommendations` | the server reviews its own `fixtures/pnrs.json`; nothing is sent | `reviewed: 5`, `returned: 3`; the two kept bookings are only in the server log |
+| 3 | `POST /recommendations` (all five) | same as 2, but the bookings are in the request body | QX7T2A, RT5K8B, ZC3N1D; QX7T2A `autoEligible`, RT5K8B shows the `STUB` rate |
+| 4 | `POST /recommendations?all=true` (all five) | also returns the bookings we keep | 5 results; HB6W9E lists why each of its 2 offers was dropped |
+| 5 | `POST` one booking: QX7T2A | simplest case: same flight, cheaper fare; a single object is accepted | `REBOOK` OF-1001, net saving 80.00 USD (180 price drop - 100 fee), automatic-eligible |
+| 6 | `POST` one booking: RT5K8B | EUR ticket, USD offer: shows currency conversion | `REBOOK`, about 255.56 EUR at the stub rate (1 EUR = 1.08 USD), labelled an estimate, never automatic |
+| 7 | `POST` one booking: ZC3N1D | profitable (net 140 USD) but the new fare loses refundability | `NEEDS_REVIEW` with `REFUNDABILITY_LOSS` |
+| 8 | `POST ?all=true` one booking: HB6W9E | nothing is worth it; without `all=true` the list would be empty | `DO_NOT_REBOOK`: OF-5001 net -90 (60 USD saving, 150 USD fee); OF-5002 departs 14 h 35 min later (hard limit) |
+| 9 | `POST` invalid body | `{"pnrs":[{"pnr":"BAD"}]}`, a booking with no fields | `400` and `{"error": "Booking #0 is invalid: ..."}`, never a stack trace |
+
+Requests 5 to 8 are one booking from each kind of outcome, so they work well as a short demo.
 
 Response: `{"fareFeedCapturedAt", "reviewed", "returned", "recommendations": [...]}`, each
 recommendation exactly as in the CLI output. Bad input gets a `400` with `{"error": "..."}`. Bookings
