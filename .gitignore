@@ -1,0 +1,9 @@
+build/
+.gradle/
+.idea/
+out/
+data/
+*.class
+*.iml
+CLAUDE.md
+.claude/
