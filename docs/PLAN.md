@@ -31,7 +31,8 @@ document; this file only explains the order of the work and the decisions that s
 6. **Fare-condition losses are not priced.** Losing cabin class, baggage or refundability routes the case
    to a human (`NEEDS_REVIEW`).
 7. **Automatic action is a narrow flag, not a feature.** `autoEligible` is true only when nothing but the
-   price changes, there is no currency conversion and the fare is below a limit. The prototype never acts.
+   price changes, there is no currency conversion and the fare is below a limit. The prototype never acts, and for a
+   non-refundable ticket the flag rests on the unconfirmed full-credit assumption (decision 9).
 8. **Recommendations only in the result.** Bookings we leave alone appear only in the log with the reason
    each offer was dropped (`--all` or `?all=true` includes them).
 9. **One open assumption matters most:** that the airline credits the whole value of a non-refundable old
@@ -48,6 +49,31 @@ document; this file only explains the order of the work and the decisions that s
 | 4 | Scale: streaming input and output, indexed matching, synthetic data generator | 100,000 bookings in about 20 s |
 | 5 | REST adapter and Postman collection | the same behaviour, shown over HTTP |
 | 6 | DESIGN.md, README, consistency review, run from a clean copy | documents match the code |
+
+### Time log (measured)
+
+The three-hour box was timed with a countdown from 10:56 (end 13:56) and reminders at fixed marks.
+The clock times below are read from the timestamps of the working session and rounded to the
+minute; the phases overlapped in places (the assistant worked in parallel while questions were
+answered), so treat the split as approximate.
+
+| Clock | Minutes | What | Step |
+|---|---|---|---|
+| 10:56 - 11:06 | 10 | Read the assignment, lists of functional and non-functional requirements | 0 |
+| 11:06 - 11:35 | 29 | Scope (build, mock, skip, each with a reason), stack, questions to the business, the e-mail (sent 11:35) | 0 |
+| 11:35 - 12:07 | 32 | While waiting: decisions, open points; the business answered about 11:59. Inconvenience model (threshold from inconveniences, 5% of the fare paid), worked on fixture bookings, position on automatic action | 0 |
+| 12:07 - 12:33 | 26 | Core and CLI built test-first in layers (model, rules, engine, adapters), then the larger synthetic data set, which exposed the memory and linear-scan problems that were fixed | 1 - 4 |
+| 12:33 - 12:48 | 15 | DESIGN.md and README first drafts, consistency review against the code, run from a clean copy | 6 |
+| 12:48 - 13:04 | 16 | REST adapter and Postman collection; search-pressure and recommendation shelf-life sections; the LLM placement and prompts; the follow-up question on non-refundable tickets (sent 13:03) | 5, 6 |
+| 13:04 - 13:16 | 12 | Repository (git, seven logical commits), PLAN and architecture page moved to docs and translated, checks for secrets | 6 |
+| 13:16 - 13:41 | 25 | Final pass: run instructions, one request per Postman item described in the README, `GET /recommendations/{pnr}`, explanation of confidence, an independent review of the whole submission against the assignment text by a separate agent that had no other context | 6 |
+| 13:41 - 13:56 | 15 | Fix what the independent review found, last check, buffer | 6 |
+
+Roughly: 1 h 11 min on understanding, scope and questions (10:56 - 12:07), 26 min on building the
+core, CLI and the scale fixes, 31 min on the documents, the REST demo and the LLM design, and the
+last 52 min on the repository, the final pass and the review. The LLM step is not built: its
+placement, prompts, validator and evaluation are designed in DESIGN.md, and that design time is
+inside the 31 min above.
 
 ## 4. The five fixture bookings as golden tests
 

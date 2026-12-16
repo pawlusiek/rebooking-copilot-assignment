@@ -14,7 +14,7 @@ the prototype concentrates on the part that decides whether a saving is real.
 
 | Built and tested | Stubbed | Described only |
 |---|---|---|
-| Matching, net saving, inconvenience model, fare-condition flags, decision, confidence, automation eligibility, JSON output, CLI, thin REST adapter (`GET /recommendations`, `GET /recommendations/{pnr}`, `POST /recommendations`), synthetic data generator, Postman collection (130 Spock tests) | Exchange rates (one static rate, labelled `STUB`); policy values are fixed defaults | LLM advisory step and its two prompts, monitoring and daily digests per agency, multi-segment bookings, acting on a recommendation |
+| Matching, net saving, inconvenience model, fare-condition flags, decision, confidence, automation eligibility, JSON output, CLI, thin REST adapter (`GET /recommendations`, `GET /recommendations/{pnr}`, `POST /recommendations`), synthetic data generator, Postman collection; 130 Spock tests | Exchange rates (one static rate, labelled `STUB`); policy values are fixed defaults | LLM advisory step and its two prompts, monitoring and daily digests per agency, multi-segment bookings, acting on a recommendation |
 
 ## 2. Approach and architecture
 
@@ -215,10 +215,13 @@ real rule differs.
 the base threshold; `HIGH` when nothing is priced or flagged and no currency conversion was needed;
 `MEDIUM` otherwise. A `NEEDS_REVIEW` that has a chosen offer is `MEDIUM`; one caused by missing data
 (no exchange rate, unsupported itinerary) is `LOW`. A `DO_NOT_REBOOK` is `MEDIUM` when some offer
-was cheaper but not by enough, otherwise `HIGH`.
+had a positive net saving that fell short of the required saving (a near miss), otherwise `HIGH`:
+an offer that is cheaper on paper but loses once the change fee is paid (LM9P4C, HB6W9E) is not a near miss.
 
 **Should the agent ever act by itself?** My position: **only in a deliberately narrow class, and not in the prototype.**
-The result carries `autoEligible` with the reasons it is not. It is true only when *everything*
+The result carries `autoEligible`, with the reasons when it is false. It is a flag that says "this booking
+would belong to the narrow class"; the prototype never acts on it, and it is not a statement that automatic
+action is safe today (see the residual value below). It is true only when *everything*
 below holds: same flight, times, stops, cabin and fare basis; zero inconveniences; no flags at
 all; no currency conversion (a converted figure is an estimate); net saving above the threshold;
 the fare below a configured value limit. Even then, a real system must also require the client's
@@ -241,7 +244,8 @@ How a saving is shown to be real, and how a wrong or invented one is kept out:
   (`fxBufferPercent`, 0 by default).
 - **Fail safe.** Doubt resolves to "do not rebook" or "ask a human", never to an action. One failing
   booking becomes `NEEDS_REVIEW` for that booking and never stops the others. A malformed record in
-  an input file is skipped with a warning rather than aborting the run.
+  an input file is skipped with a warning rather than aborting the run. It is not turned into a `NEEDS_REVIEW`,
+  so it is only visible in the log; surfacing it in the result is on the list in section 9.
 - **Traps in the supplied data, all covered by tests** (the five bookings are the golden cases):
   a saving smaller than the change fee (HB6W9E, LM9P4C); a cheaper fare that is a worse product
   (LM9P4C, HB6W9E's F9 flight); a saving that costs refundability (ZC3N1D); prices in two currencies
@@ -268,8 +272,9 @@ and it depends entirely on the 180 USD price drop being recoverable. The sensibl
 explicit policy parameter, the share of the old fare's value that is recovered, set per refundability
 and per carrier (default 100% as today, 0% to represent a forfeited residual), applied to the gross
 saving before the fee. With it at 0% for non-refundable tickets none of the three would be
-recommended, which is the safe answer until the rule is confirmed. Until then, this is why the
-automatic class is not enabled and why every recommendation prints the fee and the prices it used.
+recommended, which is the safe answer until the rule is confirmed. Until then the prototype does not act on anything: `autoEligible` is only a flag (QX7T2A carries it, but it
+rests on this unconfirmed assumption and should be read as "would be eligible if full credit is confirmed").
+It is also why the automatic class is not enabled, and why every recommendation prints the fee and the prices it used.
 
 **A recommendation has a shelf life.** Fares and seats change by the minute on popular routes, so a
 recommendation that was right at snapshot time may be gone when a person opens it. Every result
@@ -408,8 +413,8 @@ the answer is "yours to decide, state the assumption", so these are my choices.
 | 11 | Refund form | out of scope; a voucher is worth less than cash, so the real value of a saving depends on it |
 | 12 | Recommend or act | recommend; a narrow automatic class described in section 4, not enabled |
 
-**Open points for discussion: what I would ask next, and why.** No further questions are being sent
-during this exercise. These are the ones I would raise with the business first if the work continued,
+**Open points for discussion: what I would ask next, and why.** One follow-up question was sent (the value of a
+non-refundable ticket, section 5); no other questions are being sent during this exercise. These are the ones I would raise with the business first if the work continued,
 in rough order of how much each changes the answer.
 
 1. **Exchange rules (money).** What exactly does the airline charge to exchange a ticket: the old
@@ -459,6 +464,7 @@ Not done on purpose, to spend the time on the core:
 - Acting on a recommendation, live re-pricing, and seat holds.
 - Pricing fare-condition losses (baggage, refundability, cabin) in money.
 - Per-client policy, real exchange rates, taxes and fare-difference modelling, multi-segment.
+- Reporting a malformed or skipped booking in the result as `NEEDS_REVIEW` (today it is only a warning in the log).
 
 With more time, in this order (the first four are the ones that change the quality or the cost of the
 recommendations; the rest make it a service):

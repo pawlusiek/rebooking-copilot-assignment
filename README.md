@@ -104,6 +104,9 @@ Bookings reviewed: 5 {REBOOK=2, DO_NOT_REBOOK=2, NEEDS_REVIEW=1}, automatic-elig
 Estimated net saving from REBOOK recommendations: {EUR=255.56, USD=80.00}
 ```
 
+`auto yes` is a flag only: it means the booking would belong to the narrow automatic class, and the prototype never acts. For
+QX7T2A it rests on an unconfirmed assumption (the airline credits the whole non-refundable fare, see DESIGN.md section 5).
+
 Why each one comes out this way:
 
 | Booking | Result | Reason |
