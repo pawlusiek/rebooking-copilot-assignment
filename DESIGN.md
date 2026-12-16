@@ -497,6 +497,26 @@ REST adapter and a Postman collection to show it working; and the rest on this d
 and a review for consistency between them and the code. The LLM advisory step is designed and its
 prompts written but deliberately not built.
 
+The three-hour box ran from 10:56 to 13:56 and was timed with a countdown and reminders at fixed marks. The
+times below are taken from the timestamps of the working session and rounded to the minute; some phases
+overlapped (the assistant worked in parallel while questions were being answered), so the split is approximate.
+
+| Clock | Min | What |
+|---|---|---|
+| 10:56 - 11:06 | 10 | Read the assignment; lists of functional and non-functional requirements |
+| 11:06 - 11:35 | 29 | Scope (build, mock, skip, each with a reason), stack, questions to the business, the e-mail (sent 11:35) |
+| 11:35 - 12:07 | 32 | While waiting for the answer (it came about 11:59): decisions, open points, the inconvenience model (5% of the fare plus penalties), worked on the fixture bookings, position on automatic action |
+| 12:07 - 12:33 | 26 | Core and CLI built test-first in layers; a larger synthetic data set, which exposed the memory and linear-scan problems that were fixed |
+| 12:33 - 12:48 | 15 | First drafts of this document and the README; consistency review against the code; run from a clean copy |
+| 12:48 - 13:04 | 16 | REST adapter and Postman collection; search pressure and recommendation shelf life; LLM placement and prompts; the follow-up question on non-refundable tickets (sent 13:03) |
+| 13:04 - 13:16 | 12 | Repository and commits; the plan and the architecture page moved to `docs` |
+| 13:16 - 13:41 | 25 | Final pass: run instructions, one Postman request per README row, `GET /recommendations/{pnr}`, an independent review of the whole submission against the assignment text by a separate agent with no other context |
+| 13:41 - 13:56 | 15 | Fixes from that review, last check, buffer |
+
+About 1 h 11 min went on understanding, scope and questions, 26 min on building the core and the scale
+fixes, 31 min on documents, the REST demo and the LLM design, and the last 52 min on the repository,
+the final pass and the review. The same log is in `docs/PLAN.md`.
+
 ## 11. AI usage
 
 I used Claude Code (Claude Sonnet) as a pair: I set the scope, constraints and every business
