@@ -1,0 +1,352 @@
+{
+  "info": {
+    "name": "Rebooking Copilot",
+    "description": "Start the server with ./gradlew serve (default http://localhost:8080).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        },
+        "description": "Liveness and the fare snapshot in use."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('UP', () => pm.response.to.have.status(200));",
+              "pm.test('snapshot time present', () => pm.expect(pm.response.json().fareFeedCapturedAt).to.be.a('string'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Review the five fixture bookings (server-side file)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/recommendations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "recommendations"
+          ]
+        },
+        "description": "Reviews the bookings the server was started with. Kept bookings (LM9P4C, HB6W9E) are only in the server log."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "pm.test('5 reviewed, 3 recommended', () => { pm.expect(b.reviewed).to.eql(5); pm.expect(b.returned).to.eql(3); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. POST all five fixture bookings",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/recommendations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "recommendations"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"_comment\": \"Existing ticketed bookings. Prices are PER PASSENGER unless you decide otherwise (see totalPaid). Fare-rule attributes (refundable, changeFee, baggageIncludedPieces) are inline. Currency is NOT always USD.\",\n  \"pnrs\": [\n    {\n      \"pnr\": \"QX7T2A\",\n      \"passengers\": 1,\n      \"itinerary\": [\n        {\n          \"origin\": \"JFK\",\n          \"destination\": \"LAX\",\n          \"departure\": \"2026-08-15T08:00:00\",\n          \"arrival\": \"2026-08-15T11:20:00\",\n          \"carrier\": \"AA\",\n          \"flightNumber\": \"AA118\",\n          \"stops\": 0,\n          \"cabin\": \"ECONOMY\",\n          \"fareBasis\": \"QAA7ZNR\"\n        }\n      ],\n      \"ticket\": {\n        \"pricePerPassenger\": {\n          \"amount\": 480.0,\n          \"currency\": \"USD\"\n        },\n        \"totalPaid\": {\n          \"amount\": 480.0,\n          \"currency\": \"USD\"\n        },\n        \"cabin\": \"ECONOMY\",\n        \"refundable\": false,\n        \"changeFeePerPassenger\": {\n          \"amount\": 100.0,\n          \"currency\": \"USD\"\n        },\n        \"baggageIncludedPieces\": 1\n      }\n    },\n    {\n      \"pnr\": \"LM9P4C\",\n      \"passengers\": 2,\n      \"itinerary\": [\n        {\n          \"origin\": \"SFO\",\n          \"destination\": \"ORD\",\n          \"departure\": \"2026-09-02T13:30:00\",\n          \"arrival\": \"2026-09-02T19:45:00\",\n          \"carrier\": \"UA\",\n          \"flightNumber\": \"UA642\",\n          \"stops\": 0,\n          \"cabin\": \"ECONOMY\",\n          \"fareBasis\": \"KUA14\"\n        }\n      ],\n      \"ticket\": {\n        \"pricePerPassenger\": {\n          \"amount\": 350.0,\n          \"currency\": \"USD\"\n        },\n        \"totalPaid\": {\n          \"amount\": 700.0,\n          \"currency\": \"USD\"\n        },\n        \"cabin\": \"ECONOMY\",\n        \"refundable\": false,\n        \"changeFeePerPassenger\": {\n          \"amount\": 75.0,\n          \"currency\": \"USD\"\n        },\n        \"baggageIncludedPieces\": 1\n      }\n    },\n    {\n      \"pnr\": \"RT5K8B\",\n      \"passengers\": 1,\n      \"itinerary\": [\n        {\n          \"origin\": \"LHR\",\n          \"destination\": \"JFK\",\n          \"departure\": \"2026-08-20T10:15:00\",\n          \"arrival\": \"2026-08-20T13:10:00\",\n          \"carrier\": \"BA\",\n          \"flightNumber\": \"BA175\",\n          \"stops\": 0,\n          \"cabin\": \"BUSINESS\",\n          \"fareBasis\": \"JBAFLEX\"\n        }\n      ],\n      \"ticket\": {\n        \"pricePerPassenger\": {\n          \"amount\": 2200.0,\n          \"currency\": \"EUR\"\n        },\n        \"totalPaid\": {\n          \"amount\": 2200.0,\n          \"currency\": \"EUR\"\n        },\n        \"cabin\": \"BUSINESS\",\n        \"refundable\": true,\n        \"changeFeePerPassenger\": {\n          \"amount\": 0.0,\n          \"currency\": \"EUR\"\n        },\n        \"baggageIncludedPieces\": 2\n      }\n    },\n    {\n      \"pnr\": \"ZC3N1D\",\n      \"passengers\": 1,\n      \"itinerary\": [\n        {\n          \"origin\": \"MIA\",\n          \"destination\": \"BOG\",\n          \"departure\": \"2026-10-10T22:05:00\",\n          \"arrival\": \"2026-10-11T01:40:00\",\n          \"carrier\": \"AV\",\n          \"flightNumber\": \"AV24\",\n          \"stops\": 0,\n          \"cabin\": \"ECONOMY\",\n          \"fareBasis\": \"YAVREF\"\n        }\n      ],\n      \"ticket\": {\n        \"pricePerPassenger\": {\n          \"amount\": 640.0,\n          \"currency\": \"USD\"\n        },\n        \"totalPaid\": {\n          \"amount\": 640.0,\n          \"currency\": \"USD\"\n        },\n        \"cabin\": \"ECONOMY\",\n        \"refundable\": true,\n        \"changeFeePerPassenger\": {\n          \"amount\": 0.0,\n          \"currency\": \"USD\"\n        },\n        \"baggageIncludedPieces\": 1\n      }\n    },\n    {\n      \"pnr\": \"HB6W9E\",\n      \"passengers\": 1,\n      \"itinerary\": [\n        {\n          \"origin\": \"SEA\",\n          \"destination\": \"DEN\",\n          \"departure\": \"2026-08-30T06:45:00\",\n          \"arrival\": \"2026-08-30T10:05:00\",\n          \"carrier\": \"AS\",\n          \"flightNumber\": \"AS612\",\n          \"stops\": 0,\n          \"cabin\": \"ECONOMY\",\n          \"fareBasis\": \"GAS21NR\"\n        }\n      ],\n      \"ticket\": {\n        \"pricePerPassenger\": {\n          \"amount\": 260.0,\n          \"currency\": \"USD\"\n        },\n        \"totalPaid\": {\n          \"amount\": 260.0,\n          \"currency\": \"USD\"\n        },\n        \"cabin\": \"ECONOMY\",\n        \"refundable\": false,\n        \"changeFeePerPassenger\": {\n          \"amount\": 150.0,\n          \"currency\": \"USD\"\n        },\n        \"baggageIncludedPieces\": 1\n      }\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Body in the fixture shape {\"pnrs\": [...]}."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "pm.test('only recommendations returned', () => pm.expect(b.recommendations.map(r => r.pnr)).to.eql(['QX7T2A','RT5K8B','ZC3N1D']));",
+              "pm.test('QX7T2A is automatic-eligible', () => pm.expect(b.recommendations[0].autoEligible).to.eql(true));",
+              "pm.test('RT5K8B shows the stub rate', () => pm.expect(b.recommendations[1].fxUsed.source).to.eql('STUB'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. POST all five, including the ones we keep (?all=true)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/recommendations?all=true",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "recommendations"
+          ],
+          "query": [
+            {
+              "key": "all",
+              "value": "true"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"_comment\": \"Existing ticketed bookings. Prices are PER PASSENGER unless you decide otherwise (see totalPaid). Fare-rule attributes (refundable, changeFee, baggageIncludedPieces) are inline. Currency is NOT always USD.\",\n  \"pnrs\": [\n    {\n      \"pnr\": \"QX7T2A\",\n      \"passengers\": 1,\n      \"itinerary\": [\n        {\n          \"origin\": \"JFK\",\n          \"destination\": \"LAX\",\n          \"departure\": \"2026-08-15T08:00:00\",\n          \"arrival\": \"2026-08-15T11:20:00\",\n          \"carrier\": \"AA\",\n          \"flightNumber\": \"AA118\",\n          \"stops\": 0,\n          \"cabin\": \"ECONOMY\",\n          \"fareBasis\": \"QAA7ZNR\"\n        }\n      ],\n      \"ticket\": {\n        \"pricePerPassenger\": {\n          \"amount\": 480.0,\n          \"currency\": \"USD\"\n        },\n        \"totalPaid\": {\n          \"amount\": 480.0,\n          \"currency\": \"USD\"\n        },\n        \"cabin\": \"ECONOMY\",\n        \"refundable\": false,\n        \"changeFeePerPassenger\": {\n          \"amount\": 100.0,\n          \"currency\": \"USD\"\n        },\n        \"baggageIncludedPieces\": 1\n      }\n    },\n    {\n      \"pnr\": \"LM9P4C\",\n      \"passengers\": 2,\n      \"itinerary\": [\n        {\n          \"origin\": \"SFO\",\n          \"destination\": \"ORD\",\n          \"departure\": \"2026-09-02T13:30:00\",\n          \"arrival\": \"2026-09-02T19:45:00\",\n          \"carrier\": \"UA\",\n          \"flightNumber\": \"UA642\",\n          \"stops\": 0,\n          \"cabin\": \"ECONOMY\",\n          \"fareBasis\": \"KUA14\"\n        }\n      ],\n      \"ticket\": {\n        \"pricePerPassenger\": {\n          \"amount\": 350.0,\n          \"currency\": \"USD\"\n        },\n        \"totalPaid\": {\n          \"amount\": 700.0,\n          \"currency\": \"USD\"\n        },\n        \"cabin\": \"ECONOMY\",\n        \"refundable\": false,\n        \"changeFeePerPassenger\": {\n          \"amount\": 75.0,\n          \"currency\": \"USD\"\n        },\n        \"baggageIncludedPieces\": 1\n      }\n    },\n    {\n      \"pnr\": \"RT5K8B\",\n      \"passengers\": 1,\n      \"itinerary\": [\n        {\n          \"origin\": \"LHR\",\n          \"destination\": \"JFK\",\n          \"departure\": \"2026-08-20T10:15:00\",\n          \"arrival\": \"2026-08-20T13:10:00\",\n          \"carrier\": \"BA\",\n          \"flightNumber\": \"BA175\",\n          \"stops\": 0,\n          \"cabin\": \"BUSINESS\",\n          \"fareBasis\": \"JBAFLEX\"\n        }\n      ],\n      \"ticket\": {\n        \"pricePerPassenger\": {\n          \"amount\": 2200.0,\n          \"currency\": \"EUR\"\n        },\n        \"totalPaid\": {\n          \"amount\": 2200.0,\n          \"currency\": \"EUR\"\n        },\n        \"cabin\": \"BUSINESS\",\n        \"refundable\": true,\n        \"changeFeePerPassenger\": {\n          \"amount\": 0.0,\n          \"currency\": \"EUR\"\n        },\n        \"baggageIncludedPieces\": 2\n      }\n    },\n    {\n      \"pnr\": \"ZC3N1D\",\n      \"passengers\": 1,\n      \"itinerary\": [\n        {\n          \"origin\": \"MIA\",\n          \"destination\": \"BOG\",\n          \"departure\": \"2026-10-10T22:05:00\",\n          \"arrival\": \"2026-10-11T01:40:00\",\n          \"carrier\": \"AV\",\n          \"flightNumber\": \"AV24\",\n          \"stops\": 0,\n          \"cabin\": \"ECONOMY\",\n          \"fareBasis\": \"YAVREF\"\n        }\n      ],\n      \"ticket\": {\n        \"pricePerPassenger\": {\n          \"amount\": 640.0,\n          \"currency\": \"USD\"\n        },\n        \"totalPaid\": {\n          \"amount\": 640.0,\n          \"currency\": \"USD\"\n        },\n        \"cabin\": \"ECONOMY\",\n        \"refundable\": true,\n        \"changeFeePerPassenger\": {\n          \"amount\": 0.0,\n          \"currency\": \"USD\"\n        },\n        \"baggageIncludedPieces\": 1\n      }\n    },\n    {\n      \"pnr\": \"HB6W9E\",\n      \"passengers\": 1,\n      \"itinerary\": [\n        {\n          \"origin\": \"SEA\",\n          \"destination\": \"DEN\",\n          \"departure\": \"2026-08-30T06:45:00\",\n          \"arrival\": \"2026-08-30T10:05:00\",\n          \"carrier\": \"AS\",\n          \"flightNumber\": \"AS612\",\n          \"stops\": 0,\n          \"cabin\": \"ECONOMY\",\n          \"fareBasis\": \"GAS21NR\"\n        }\n      ],\n      \"ticket\": {\n        \"pricePerPassenger\": {\n          \"amount\": 260.0,\n          \"currency\": \"USD\"\n        },\n        \"totalPaid\": {\n          \"amount\": 260.0,\n          \"currency\": \"USD\"\n        },\n        \"cabin\": \"ECONOMY\",\n        \"refundable\": false,\n        \"changeFeePerPassenger\": {\n          \"amount\": 150.0,\n          \"currency\": \"USD\"\n        },\n        \"baggageIncludedPieces\": 1\n      }\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Adds DO_NOT_REBOOK bookings with the reason each offer was rejected."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const b = pm.response.json();",
+              "pm.test('5 returned', () => pm.expect(b.returned).to.eql(5));",
+              "pm.test('HB6W9E lists why each offer was dropped', () => pm.expect(b.recommendations.find(r => r.pnr==='HB6W9E').rejectedOffers.length).to.eql(2));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. POST one booking: QX7T2A (REBOOK, automatic-eligible)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/recommendations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "recommendations"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"pnr\": \"QX7T2A\",\n  \"passengers\": 1,\n  \"itinerary\": [\n    {\n      \"origin\": \"JFK\",\n      \"destination\": \"LAX\",\n      \"departure\": \"2026-08-15T08:00:00\",\n      \"arrival\": \"2026-08-15T11:20:00\",\n      \"carrier\": \"AA\",\n      \"flightNumber\": \"AA118\",\n      \"stops\": 0,\n      \"cabin\": \"ECONOMY\",\n      \"fareBasis\": \"QAA7ZNR\"\n    }\n  ],\n  \"ticket\": {\n    \"pricePerPassenger\": {\n      \"amount\": 480.0,\n      \"currency\": \"USD\"\n    },\n    \"totalPaid\": {\n      \"amount\": 480.0,\n      \"currency\": \"USD\"\n    },\n    \"cabin\": \"ECONOMY\",\n    \"refundable\": false,\n    \"changeFeePerPassenger\": {\n      \"amount\": 100.0,\n      \"currency\": \"USD\"\n    },\n    \"baggageIncludedPieces\": 1\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "A single booking object is accepted."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json().recommendations[0];",
+              "pm.test('rebook OF-1001, net 80.00', () => { pm.expect(r.decision).to.eql('REBOOK'); pm.expect(r.chosenOfferId).to.eql('OF-1001'); pm.expect(r.savings.netSaving).to.eql('80.00'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. POST one booking: RT5K8B (USD offer for a EUR ticket)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/recommendations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "recommendations"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"pnr\": \"RT5K8B\",\n  \"passengers\": 1,\n  \"itinerary\": [\n    {\n      \"origin\": \"LHR\",\n      \"destination\": \"JFK\",\n      \"departure\": \"2026-08-20T10:15:00\",\n      \"arrival\": \"2026-08-20T13:10:00\",\n      \"carrier\": \"BA\",\n      \"flightNumber\": \"BA175\",\n      \"stops\": 0,\n      \"cabin\": \"BUSINESS\",\n      \"fareBasis\": \"JBAFLEX\"\n    }\n  ],\n  \"ticket\": {\n    \"pricePerPassenger\": {\n      \"amount\": 2200.0,\n      \"currency\": \"EUR\"\n    },\n    \"totalPaid\": {\n      \"amount\": 2200.0,\n      \"currency\": \"EUR\"\n    },\n    \"cabin\": \"BUSINESS\",\n    \"refundable\": true,\n    \"changeFeePerPassenger\": {\n      \"amount\": 0.0,\n      \"currency\": \"EUR\"\n    },\n    \"baggageIncludedPieces\": 2\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Converted at the stub rate; labelled as an estimate and never automatic."
+      }
+    },
+    {
+      "name": "7. POST one booking: ZC3N1D (profitable but loses refundability)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/recommendations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "recommendations"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"pnr\": \"ZC3N1D\",\n  \"passengers\": 1,\n  \"itinerary\": [\n    {\n      \"origin\": \"MIA\",\n      \"destination\": \"BOG\",\n      \"departure\": \"2026-10-10T22:05:00\",\n      \"arrival\": \"2026-10-11T01:40:00\",\n      \"carrier\": \"AV\",\n      \"flightNumber\": \"AV24\",\n      \"stops\": 0,\n      \"cabin\": \"ECONOMY\",\n      \"fareBasis\": \"YAVREF\"\n    }\n  ],\n  \"ticket\": {\n    \"pricePerPassenger\": {\n      \"amount\": 640.0,\n      \"currency\": \"USD\"\n    },\n    \"totalPaid\": {\n      \"amount\": 640.0,\n      \"currency\": \"USD\"\n    },\n    \"cabin\": \"ECONOMY\",\n    \"refundable\": true,\n    \"changeFeePerPassenger\": {\n      \"amount\": 0.0,\n      \"currency\": \"USD\"\n    },\n    \"baggageIncludedPieces\": 1\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "NEEDS_REVIEW with REFUNDABILITY_LOSS."
+      }
+    },
+    {
+      "name": "8. POST one booking: HB6W9E (nothing worth it) with ?all=true",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/recommendations?all=true",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "recommendations"
+          ],
+          "query": [
+            {
+              "key": "all",
+              "value": "true"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"pnr\": \"HB6W9E\",\n  \"passengers\": 1,\n  \"itinerary\": [\n    {\n      \"origin\": \"SEA\",\n      \"destination\": \"DEN\",\n      \"departure\": \"2026-08-30T06:45:00\",\n      \"arrival\": \"2026-08-30T10:05:00\",\n      \"carrier\": \"AS\",\n      \"flightNumber\": \"AS612\",\n      \"stops\": 0,\n      \"cabin\": \"ECONOMY\",\n      \"fareBasis\": \"GAS21NR\"\n    }\n  ],\n  \"ticket\": {\n    \"pricePerPassenger\": {\n      \"amount\": 260.0,\n      \"currency\": \"USD\"\n    },\n    \"totalPaid\": {\n      \"amount\": 260.0,\n      \"currency\": \"USD\"\n    },\n    \"cabin\": \"ECONOMY\",\n    \"refundable\": false,\n    \"changeFeePerPassenger\": {\n      \"amount\": 150.0,\n      \"currency\": \"USD\"\n    },\n    \"baggageIncludedPieces\": 1\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Without all=true this returns an empty list; the reasons are in the server log."
+      }
+    },
+    {
+      "name": "9. Invalid body (400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/recommendations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "recommendations"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"pnrs\":[{\"pnr\":\"BAD\"}]}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Errors are explained, never a stack trace."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400 with an explanation', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error).to.include('Booking #0 is invalid'); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
