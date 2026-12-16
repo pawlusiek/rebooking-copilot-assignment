@@ -12,6 +12,7 @@ import com.rebooking.domain.service.Recommender;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Loads bookings and the fare snapshot, and asks the domain for one recommendation per booking.
@@ -45,6 +46,14 @@ public final class ReviewBookingsService implements ReviewBookingsUseCase {
     @Override
     public Recommendation review(Booking booking) {
         return safely(booking, fares.load());
+    }
+
+    @Override
+    public Optional<Recommendation> reviewByPnr(String pnr) {
+        return bookings.load().stream()
+                .filter(b -> b.pnr().equalsIgnoreCase(pnr))
+                .findFirst()
+                .map(this::review);
     }
 
     private Recommendation safely(Booking booking, FareFeed feed) {

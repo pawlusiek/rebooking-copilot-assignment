@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Rebooking Copilot",
-    "description": "Start the server with ./gradlew serve (default http://localhost:8080).",
+    "description": "Start the server with ./gradlew serve (default http://localhost:8080; change the baseUrl variable if you use another port).\n\nRequests 1-7 are GETs: /health, /recommendations (all bookings from the server's fixtures), and /recommendations/{pnr} (one booking by reservation code, 404 if unknown).\nRequests 8-11 are POSTs to /recommendations, for sending bookings of your own (one, an array, or {\"pnrs\": [...]}); ?all=true also returns the bookings we keep.\nRun the collection to check the assertions.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -70,7 +70,157 @@
       ]
     },
     {
-      "name": "3. POST all five fixture bookings",
+      "name": "3. GET one booking: QX7T2A (REBOOK, automatic-eligible)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json();",
+              "pm.test('rebook OF-1001, net 80.00', () => { pm.response.to.have.status(200); pm.expect(r.decision).to.eql('REBOOK'); pm.expect(r.chosenOfferId).to.eql('OF-1001'); pm.expect(r.savings.netSaving).to.eql('80.00'); });",
+              "pm.test('automatic-eligible', () => pm.expect(r.autoEligible).to.eql(true));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "description": "The recommendation for one reservation code, from the server's fixtures. The body is just that recommendation.",
+        "url": {
+          "raw": "{{baseUrl}}/recommendations/QX7T2A",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "recommendations",
+            "QX7T2A"
+          ]
+        }
+      }
+    },
+    {
+      "name": "4. GET one booking: RT5K8B (USD offer for a EUR ticket)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json();",
+              "pm.test('rebook, stub rate, not automatic', () => { pm.expect(r.decision).to.eql('REBOOK'); pm.expect(r.fxUsed.source).to.eql('STUB'); pm.expect(r.autoEligible).to.eql(false); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "description": "Converted at the stub rate; labelled as an estimate and never automatic.",
+        "url": {
+          "raw": "{{baseUrl}}/recommendations/RT5K8B",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "recommendations",
+            "RT5K8B"
+          ]
+        }
+      }
+    },
+    {
+      "name": "5. GET one booking: ZC3N1D (profitable but loses refundability)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json();",
+              "pm.test('needs review, refundability loss', () => { pm.expect(r.decision).to.eql('NEEDS_REVIEW'); pm.expect(JSON.stringify(r.riskFlags)).to.include('REFUNDABILITY_LOSS'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "description": "NEEDS_REVIEW with REFUNDABILITY_LOSS.",
+        "url": {
+          "raw": "{{baseUrl}}/recommendations/ZC3N1D",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "recommendations",
+            "ZC3N1D"
+          ]
+        }
+      }
+    },
+    {
+      "name": "6. GET one booking: HB6W9E (nothing worth it)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json();",
+              "pm.test('do not rebook, both offers explained', () => { pm.expect(r.decision).to.eql('DO_NOT_REBOOK'); pm.expect(r.rejectedOffers.length).to.eql(2); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "description": "A booking we would leave alone is still answered when asked for by code, with the reason each offer was dropped.",
+        "url": {
+          "raw": "{{baseUrl}}/recommendations/HB6W9E",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "recommendations",
+            "HB6W9E"
+          ]
+        }
+      }
+    },
+    {
+      "name": "7. GET unknown reservation code (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404 with an explanation', () => { pm.response.to.have.status(404); pm.expect(pm.response.json().error).to.include('NOPE00'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "description": "An unknown code is a 404 with an explanation.",
+        "url": {
+          "raw": "{{baseUrl}}/recommendations/NOPE00",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "recommendations",
+            "NOPE00"
+          ]
+        }
+      }
+    },
+    {
+      "name": "8. POST all five fixture bookings (your own data in the body)",
       "request": {
         "method": "POST",
         "header": [
@@ -115,7 +265,7 @@
       ]
     },
     {
-      "name": "4. POST all five, including the ones we keep (?all=true)",
+      "name": "9. POST all five, including the ones we keep (?all=true)",
       "request": {
         "method": "POST",
         "header": [
@@ -165,7 +315,7 @@
       ]
     },
     {
-      "name": "5. POST one booking: QX7T2A (REBOOK, automatic-eligible)",
+      "name": "10. POST one booking in the body: QX7T2A",
       "request": {
         "method": "POST",
         "header": [
@@ -208,106 +358,7 @@
       ]
     },
     {
-      "name": "6. POST one booking: RT5K8B (USD offer for a EUR ticket)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/recommendations",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "recommendations"
-          ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"pnr\": \"RT5K8B\",\n  \"passengers\": 1,\n  \"itinerary\": [\n    {\n      \"origin\": \"LHR\",\n      \"destination\": \"JFK\",\n      \"departure\": \"2026-08-20T10:15:00\",\n      \"arrival\": \"2026-08-20T13:10:00\",\n      \"carrier\": \"BA\",\n      \"flightNumber\": \"BA175\",\n      \"stops\": 0,\n      \"cabin\": \"BUSINESS\",\n      \"fareBasis\": \"JBAFLEX\"\n    }\n  ],\n  \"ticket\": {\n    \"pricePerPassenger\": {\n      \"amount\": 2200.0,\n      \"currency\": \"EUR\"\n    },\n    \"totalPaid\": {\n      \"amount\": 2200.0,\n      \"currency\": \"EUR\"\n    },\n    \"cabin\": \"BUSINESS\",\n    \"refundable\": true,\n    \"changeFeePerPassenger\": {\n      \"amount\": 0.0,\n      \"currency\": \"EUR\"\n    },\n    \"baggageIncludedPieces\": 2\n  }\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "description": "Converted at the stub rate; labelled as an estimate and never automatic."
-      }
-    },
-    {
-      "name": "7. POST one booking: ZC3N1D (profitable but loses refundability)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/recommendations",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "recommendations"
-          ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"pnr\": \"ZC3N1D\",\n  \"passengers\": 1,\n  \"itinerary\": [\n    {\n      \"origin\": \"MIA\",\n      \"destination\": \"BOG\",\n      \"departure\": \"2026-10-10T22:05:00\",\n      \"arrival\": \"2026-10-11T01:40:00\",\n      \"carrier\": \"AV\",\n      \"flightNumber\": \"AV24\",\n      \"stops\": 0,\n      \"cabin\": \"ECONOMY\",\n      \"fareBasis\": \"YAVREF\"\n    }\n  ],\n  \"ticket\": {\n    \"pricePerPassenger\": {\n      \"amount\": 640.0,\n      \"currency\": \"USD\"\n    },\n    \"totalPaid\": {\n      \"amount\": 640.0,\n      \"currency\": \"USD\"\n    },\n    \"cabin\": \"ECONOMY\",\n    \"refundable\": true,\n    \"changeFeePerPassenger\": {\n      \"amount\": 0.0,\n      \"currency\": \"USD\"\n    },\n    \"baggageIncludedPieces\": 1\n  }\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "description": "NEEDS_REVIEW with REFUNDABILITY_LOSS."
-      }
-    },
-    {
-      "name": "8. POST one booking: HB6W9E (nothing worth it) with ?all=true",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/recommendations?all=true",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "recommendations"
-          ],
-          "query": [
-            {
-              "key": "all",
-              "value": "true"
-            }
-          ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"pnr\": \"HB6W9E\",\n  \"passengers\": 1,\n  \"itinerary\": [\n    {\n      \"origin\": \"SEA\",\n      \"destination\": \"DEN\",\n      \"departure\": \"2026-08-30T06:45:00\",\n      \"arrival\": \"2026-08-30T10:05:00\",\n      \"carrier\": \"AS\",\n      \"flightNumber\": \"AS612\",\n      \"stops\": 0,\n      \"cabin\": \"ECONOMY\",\n      \"fareBasis\": \"GAS21NR\"\n    }\n  ],\n  \"ticket\": {\n    \"pricePerPassenger\": {\n      \"amount\": 260.0,\n      \"currency\": \"USD\"\n    },\n    \"totalPaid\": {\n      \"amount\": 260.0,\n      \"currency\": \"USD\"\n    },\n    \"cabin\": \"ECONOMY\",\n    \"refundable\": false,\n    \"changeFeePerPassenger\": {\n      \"amount\": 150.0,\n      \"currency\": \"USD\"\n    },\n    \"baggageIncludedPieces\": 1\n  }\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "description": "Without all=true this returns an empty list; the reasons are in the server log."
-      }
-    },
-    {
-      "name": "9. Invalid body (400)",
+      "name": "11. POST invalid body (400)",
       "request": {
         "method": "POST",
         "header": [

@@ -14,7 +14,7 @@ the prototype concentrates on the part that decides whether a saving is real.
 
 | Built and tested | Stubbed | Described only |
 |---|---|---|
-| Matching, net saving, inconvenience model, fare-condition flags, decision, confidence, automation eligibility, JSON output, CLI, thin REST adapter (`POST /recommendations`), synthetic data generator, Postman collection (127 Spock tests) | Exchange rates (one static rate, labelled `STUB`); policy values are fixed defaults | LLM advisory step and its two prompts, monitoring and daily digests per agency, multi-segment bookings, acting on a recommendation |
+| Matching, net saving, inconvenience model, fare-condition flags, decision, confidence, automation eligibility, JSON output, CLI, thin REST adapter (`GET /recommendations`, `GET /recommendations/{pnr}`, `POST /recommendations`), synthetic data generator, Postman collection (130 Spock tests) | Exchange rates (one static rate, labelled `STUB`); policy values are fixed defaults | LLM advisory step and its two prompts, monitoring and daily digests per agency, multi-segment bookings, acting on a recommendation |
 
 ## 2. Approach and architecture
 
@@ -31,7 +31,7 @@ Hexagonal: the decision logic knows nothing about files, HTTP or exchange-rate p
 ```
 
 Two inbound adapters drive the same use case: a CLI (reads the two fixture files) and a thin,
-stateless REST adapter (`GET /health`, `GET` and `POST /recommendations`, built on the JDK's HTTP
+stateless REST adapter (`GET /health`, `GET /recommendations`, `GET /recommendations/{pnr}` and `POST /recommendations`, built on the JDK's HTTP
 server, so no extra dependency), which makes the behaviour easy to show from Postman. Both return the
 same JSON through the same mapping.
 

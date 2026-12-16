@@ -10,8 +10,9 @@ This README is only about running it.
 
 A deterministic, offline program with **two ways in that share the same core**:
 
-- **REST** (best for a demo, see "Try it in Postman" below): `./gradlew serve`, then send bookings to
-  `POST /recommendations` and get the recommendations back as JSON.
+- **REST** (best for a demo, see "Try it in Postman" below): `./gradlew serve`, then
+  `GET /recommendations` for all bookings or `GET /recommendations/{pnr}` for one, as JSON. `POST /recommendations`
+  accepts bookings of your own.
 - **CLI**: `./gradlew run` reads `fixtures/pnrs.json` and `fixtures/fares_feed.json`.
 
 Both return the same thing. The result is a compact JSON array with the full detail for every booking we
@@ -24,7 +25,7 @@ with the reason every offer was dropped. `--all` (CLI) or `?all=true` (REST) put
   would sit, what it would receive, and why it never touches money.
 - **No network, no API keys.** The only exchange rate is a static stub, labelled `STUB` in every
   result that uses it.
-- Java 21, hexagonal architecture, Spock tests (127 tests).
+- Java 21, hexagonal architecture, Spock tests (130 tests).
 
 ## Run it
 
@@ -53,29 +54,36 @@ Exit codes: `0` success, `1` unreadable or invalid input file, `2` wrong usage.
 ```
 
 Import `postman/rebooking-copilot.postman_collection.json` (variable `baseUrl`, default
-`http://localhost:8080`) and send the nine requests in order, or use "Run collection": the ones that
+`http://localhost:8080`) and send the eleven requests in order, or use "Run collection": the ones that
 matter carry assertions.
 
-The endpoints: `POST /recommendations` takes one booking, an array, or `{"pnrs": [...]}` and returns the
-recommendations (`REBOOK`, `NEEDS_REVIEW`); with `?all=true` it also returns the bookings we keep, with
-the reason each offer was dropped.
+The endpoints:
+
+- `GET /recommendations`: reviews every booking in the server's `fixtures/pnrs.json` and returns the
+  recommendations (`REBOOK`, `NEEDS_REVIEW`); the bookings we keep are only in the server log.
+- `GET /recommendations/{pnr}`: the recommendation for one reservation code, as just that object. A booking we
+  would leave alone is answered too, with the reason each offer was dropped. Unknown code: `404`.
+- `POST /recommendations`: for data of your own. The body is one booking, an array, or `{"pnrs": [...]}`.
+  `?all=true` also returns the bookings we keep (the same flag works on the `GET` of all bookings).
 
 | # | Request | What it does | Expected |
 |---|---|---|---|
 | 1 | `GET /health` | liveness check and the fare snapshot in use | `200`, snapshot time, 6 offers |
-| 2 | `GET /recommendations` | the server reviews its own `fixtures/pnrs.json`; nothing is sent | `reviewed: 5`, `returned: 3`; the two kept bookings are only in the server log |
-| 3 | `POST /recommendations` (all five) | same as 2, but the bookings are in the request body | QX7T2A, RT5K8B, ZC3N1D; QX7T2A `autoEligible`, RT5K8B shows the `STUB` rate |
-| 4 | `POST /recommendations?all=true` (all five) | also returns the bookings we keep | 5 results; HB6W9E lists why each of its 2 offers was dropped |
-| 5 | `POST` one booking: QX7T2A | simplest case: same flight, cheaper fare; a single object is accepted | `REBOOK` OF-1001, net saving 80.00 USD (180 price drop - 100 fee), automatic-eligible |
-| 6 | `POST` one booking: RT5K8B | EUR ticket, USD offer: shows currency conversion | `REBOOK`, about 255.56 EUR at the stub rate (1 EUR = 1.08 USD), labelled an estimate, never automatic |
-| 7 | `POST` one booking: ZC3N1D | profitable (net 140 USD) but the new fare loses refundability | `NEEDS_REVIEW` with `REFUNDABILITY_LOSS` |
-| 8 | `POST ?all=true` one booking: HB6W9E | nothing is worth it; without `all=true` the list would be empty | `DO_NOT_REBOOK`: OF-5001 net -90 (60 USD saving, 150 USD fee); OF-5002 departs 14 h 35 min later (hard limit) |
-| 9 | `POST` invalid body | `{"pnrs":[{"pnr":"BAD"}]}`, a booking with no fields | `400` and `{"error": "Booking #0 is invalid: ..."}`, never a stack trace |
+| 2 | `GET /recommendations` | the server reviews all five bookings from its own file; nothing is sent | `reviewed: 5`, `returned: 3` (QX7T2A, RT5K8B, ZC3N1D) |
+| 3 | `GET /recommendations/QX7T2A` | simplest case: same flight, cheaper fare | `REBOOK` OF-1001, net saving 80.00 USD (180 price drop - 100 fee), automatic-eligible |
+| 4 | `GET /recommendations/RT5K8B` | EUR ticket, USD offer: currency conversion | `REBOOK`, about 255.56 EUR at the stub rate (1 EUR = 1.08 USD), labelled an estimate, never automatic |
+| 5 | `GET /recommendations/ZC3N1D` | profitable (net 140 USD) but the new fare loses refundability | `NEEDS_REVIEW` with `REFUNDABILITY_LOSS` |
+| 6 | `GET /recommendations/HB6W9E` | nothing is worth it, still answered because it was asked for | `DO_NOT_REBOOK`: OF-5001 net -90 (60 USD saving, 150 USD fee); OF-5002 departs 14 h 35 min later (hard limit) |
+| 7 | `GET /recommendations/NOPE00` | unknown reservation code | `404` and `{"error": "No booking with reservation code NOPE00"}` |
+| 8 | `POST /recommendations` (all five) | same data as 2, but sent in the body | QX7T2A, RT5K8B, ZC3N1D |
+| 9 | `POST /recommendations?all=true` (all five) | also returns the bookings we keep | 5 results; HB6W9E lists why each of its 2 offers was dropped |
+| 10 | `POST /recommendations` one booking | a single object in the body is accepted | `REBOOK` OF-1001 for QX7T2A |
+| 11 | `POST /recommendations` invalid body | `{"pnrs":[{"pnr":"BAD"}]}`, a booking with no fields | `400` and `{"error": "Booking #0 is invalid: ..."}`, never a stack trace |
 
-Requests 5 to 8 are one booking from each kind of outcome, so they work well as a short demo.
+Requests 3 to 6 are one booking from each kind of outcome, so they work well as a short demo.
 
-Response: `{"fareFeedCapturedAt", "reviewed", "returned", "recommendations": [...]}`, each
-recommendation exactly as in the CLI output. Bad input gets a `400` with `{"error": "..."}`. Bookings
+Response of the list endpoints: `{"fareFeedCapturedAt", "reviewed", "returned", "recommendations": [...]}`, each
+recommendation exactly as in the CLI output; `GET /recommendations/{pnr}` returns one recommendation object. Bad input gets a `400` with `{"error": "..."}`. Bookings
 we leave alone are written to the server log (`KEEP ...`). The adapter is stateless and reads the
 fare snapshot once at start-up (a real deployment would refresh it).
 

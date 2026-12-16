@@ -33,6 +33,8 @@ import java.util.concurrent.Executors;
  *       (the fixture shape). Returns the recommendations; bookings we leave alone are only logged,
  *       unless {@code ?all=true}.
  *   <li>{@code GET /recommendations}: reviews the bookings the server was started with.
+ *   <li>{@code GET /recommendations/{pnr}}: the recommendation for one of those bookings, whatever the decision;
+ *       404 if there is no such booking.
  * </ul>
  *
  * No state is kept between calls; the fare snapshot is whatever the {@link FareFeedSource} returns.
@@ -123,7 +125,11 @@ public final class RecommendationRestServer implements AutoCloseable {
 
     private Response recommendations(HttpExchange exchange) throws IOException {
         String method = exchange.getRequestMethod();
-        boolean all = "true".equalsIgnoreCase(queryParameter(exchange, "all"));
+        String pnr = pnrFromPath(exchange);
+        if (pnr != null) {
+            return recommendationFor(method, pnr);
+        }
+        boolean all ="true".equalsIgnoreCase(queryParameter(exchange, "all"));
         List<Recommendation> reviewed;
         if (method.equals("GET")) {
             reviewed = useCase.reviewAll();
@@ -151,6 +157,25 @@ public final class RecommendationRestServer implements AutoCloseable {
         body.put("returned", returned.size());
         body.set("recommendations", RecommendationJson.toJson(returned));
         return new Response(200, body);
+    }
+
+    /** One booking by reservation code. Always returns its result, including DO_NOT_REBOOK, because it was asked for. */
+    private Response recommendationFor(String method, String pnr) {
+        if (!method.equals("GET")) {
+            throw new HttpError(405, "Use GET on /recommendations/" + pnr);
+        }
+        Recommendation r = useCase.reviewByPnr(pnr)
+                .orElseThrow(() -> new HttpError(404, "No booking with reservation code " + pnr));
+        return new Response(200, RecommendationJson.toJson(r));
+    }
+
+    /** The reservation code in {@code /recommendations/{pnr}}, or null for plain {@code /recommendations}. */
+    private static String pnrFromPath(HttpExchange exchange) {
+        String rest = exchange.getRequestURI().getPath().substring("/recommendations".length());
+        if (rest.startsWith("/")) {
+            rest = rest.substring(1);
+        }
+        return rest.isEmpty() ? null : rest;
     }
 
     // ---- request parsing ----

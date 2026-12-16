@@ -109,6 +109,34 @@ class RecommendationRestServerSpec extends Specification {
         body.get('returned').asInt() == 3
     }
 
+    def "GET /recommendations/{pnr} returns just that booking's recommendation"() {
+        when:
+        def response = call('GET', '/recommendations/QX7T2A')
+        def body = json(response)
+
+        then:
+        response.statusCode() == 200
+        body.get('pnr').asText() == 'QX7T2A'
+        body.get('decision').asText() == 'REBOOK'
+        body.get('chosenOfferId').asText() == 'OF-1001'
+        !body.has('recommendations')
+    }
+
+    def "GET /recommendations/{pnr} answers for a kept booking too, with the reasons"() {
+        when:
+        def body = json(call('GET', '/recommendations/HB6W9E'))
+
+        then:
+        body.get('decision').asText() == 'DO_NOT_REBOOK'
+        body.get('rejectedOffers').size() == 2
+    }
+
+    def "an unknown reservation code is a 404, and only GET is allowed on it"() {
+        expect:
+        call('GET', '/recommendations/NOPE00').statusCode() == 404
+        call('POST', '/recommendations/QX7T2A', '{}').statusCode() == 405
+    }
+
     def "bad input is a 400 with an explanation, not a crash"() {
         when:
         def response = call('POST', '/recommendations', payload)
