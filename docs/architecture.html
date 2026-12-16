@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rebooking Copilot: architecture</title>
+<style>
+:root{--bg:#fff;--fg:#1d2433;--mut:#5b6678;--line:#d6dbe5;--card:#f6f8fb;--acc:#2f5bea;--ok:#1a7f4b;--bad:#b3261e;--warn:#9a6700;--dom:#e8f0ff;--app:#eaf7ee;--ad:#fff4e0;--cfg:#f3e8ff;--hl:#fff3a8}
+@media (prefers-color-scheme:dark){:root{--bg:#12151c;--fg:#e6e9f0;--mut:#9aa4b5;--line:#2b3140;--card:#1a1f2a;--acc:#7a9bff;--ok:#4cc38a;--bad:#ff7b72;--warn:#e3b341;--dom:#1b2740;--app:#14301f;--ad:#35290f;--cfg:#2a1f3d;--hl:#5a4b00}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+header{padding:16px 24px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:20px}
+header p{margin:4px 0 0;color:var(--mut)}
+nav{display:flex;gap:4px;padding:8px 24px 0;border-bottom:1px solid var(--line)}
+nav button{border:1px solid var(--line);border-bottom:none;background:var(--card);color:var(--fg);padding:8px 14px;border-radius:8px 8px 0 0;cursor:pointer;font:inherit}
+nav button.on{background:var(--bg);font-weight:600;color:var(--acc)}
+main{padding:20px 24px;max-width:1280px;margin:0 auto}
+.tab{display:none}.tab.on{display:block}
+.arch{display:grid;grid-template-columns:1fr 2.2fr 1.5fr;gap:14px;align-items:start}
+.col h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.box{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:12px}
+.box.app{background:var(--app)}.box.dom{background:var(--dom)}.box.ad{background:var(--ad)}.box.cfg{background:var(--cfg)}
+.box h4{margin:0 0 8px;font-size:13px}
+.node{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:8px;padding:6px 9px;margin:0 0 6px;cursor:pointer;font:inherit;font-size:13px}
+.node:hover{border-color:var(--acc)}
+.node.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.node.rel{background:var(--hl)}
+.node.step{outline:3px solid var(--acc)}
+.node small{display:block;color:var(--mut);font-size:11px}
+.pair{display:grid;grid-template-columns:1fr 18px 1fr;align-items:center}
+.pair .arrow{text-align:center;color:var(--mut)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+#detail{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--card);min-height:120px}
+#detail h3{margin:0 0 6px}
+#detail dl{display:grid;grid-template-columns:130px 1fr;gap:4px 12px;margin:8px 0 0}
+#detail dt{color:var(--mut)}#detail dd{margin:0}
+code{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:12px}
+.flowbar{display:flex;gap:8px;align-items:center;margin:0 0 14px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--fg);padding:6px 12px;border-radius:8px;cursor:pointer;font:inherit}
+.btn:hover{border-color:var(--acc)}.btn.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+#cap{flex:1;min-width:240px;font-weight:600}
+.cfg{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 16px;margin:10px 0 16px}
+.cfg label{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:13px}
+.cfg input[type=number]{width:72px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+.pnrs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.pnrs .btn.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 12px;background:var(--card)}
+.card h4{margin:0 0 6px}
+.steps{list-style:none;margin:6px 0 0;padding:0}
+.steps li{padding:2px 0 2px 24px;position:relative;font-size:13px}
+.steps li:before{content:"•";position:absolute;left:6px;color:var(--mut)}
+.steps li.ok:before{content:"✓";color:var(--ok);font-weight:700}
+.steps li.no:before{content:"✗";color:var(--bad);font-weight:700}
+.steps li.wn:before{content:"!";color:var(--warn);font-weight:700}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:700;font-size:12px;color:#fff}
+.b-REBOOK{background:var(--ok)}.b-DO_NOT_REBOOK{background:var(--bad)}.b-NEEDS_REVIEW{background:var(--warn)}
+.final{border:2px solid var(--line);border-radius:12px;padding:12px;margin-top:6px}
+.mut{color:var(--mut)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border:1px solid var(--line);padding:5px 8px;text-align:left}
+th{background:var(--card)}
+.rules li{margin:4px 0}
+@media(max-width:900px){.arch{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Rebooking Copilot: architecture</h1>
+  <p>Java 21 · hexagonal architecture · Spock. Click the elements, play the flow of one booking, change the parameters and watch the decision change.</p>
+</header>
+<nav>
+  <button class="on" data-tab="t1">Architecture</button>
+  <button data-tab="t2">Decision simulator</button>
+  <button data-tab="t3">Dependency rules</button>
+</nav>
+<main>
+
+<section id="t1" class="tab on">
+  <div class="flowbar">
+    <button class="btn pri" id="play">▶ Play the flow of one booking</button>
+    <button class="btn" id="prev">◀</button>
+    <button class="btn" id="next">▶</button>
+    <button class="btn" id="reset">Clear</button>
+    <span id="cap" class="mut">Click an element or play the flow.</span>
+  </div>
+  <div class="arch">
+    <div class="col">
+      <h3>Driving side (inbound adapters)</h3>
+      <div class="box ad"><h4>adapter.inbound</h4>
+        <button class="node" data-id="cli">CliMain<small>files in, JSON out, log on stderr</small></button>
+        <button class="node" data-id="rest">RecommendationRestServer<small>GET /health, POST /recommendations</small></button>
+      </div>
+      <h3>Configuration</h3>
+      <div class="box cfg"><h4>domain.model</h4>
+        <button class="node" data-id="cfg">PolicyConfig<small>weights, limits, threshold; fixed defaults</small></button>
+      </div>
+    </div>
+
+    <div class="col">
+      <h3>Core</h3>
+      <div class="box app"><h4>application</h4>
+        <button class="node" data-id="uc">ReviewBookingsUseCase<small>inbound port</small></button>
+        <button class="node" data-id="svc">ReviewBookingsService<small>orchestration; one failing booking does not stop the rest</small></button>
+      </div>
+      <div class="box dom"><h4>domain.service</h4>
+        <div class="grid2">
+          <button class="node" data-id="matcher">OfferMatcher<small>route + date index, seats</small></button>
+          <button class="node" data-id="inconv">EquivalenceEvaluator + InconvenienceModel<small>flags, hard limits, penalties</small></button>
+          <button class="node" data-id="fxconv">CurrencyConverter<small>offer price to the ticket's currency</small></button>
+          <button class="node" data-id="savings">SavingsCalculator<small>gross, fee, net</small></button>
+          <button class="node" data-id="engine">RecommendationEngine<small>required saving, decision, confidence, reasons</small></button>
+        </div>
+      </div>
+      <div class="box dom"><h4>domain.model</h4>
+        <button class="node" data-id="model">Money · Booking · FareOffer · Recommendation<small>immutable, no dependencies</small></button>
+      </div>
+    </div>
+
+    <div class="col">
+      <h3>Driven side (ports to outbound adapters)</h3>
+      <div class="box ad"><h4>port.outbound to adapter.outbound</h4>
+        <div class="pair"><button class="node" data-id="pBook">BookingSource</button><span class="arrow">←</span><button class="node" data-id="aBook">JsonBookingSource</button></div>
+        <div class="pair"><button class="node" data-id="pFare">FareFeedSource</button><span class="arrow">←</span><button class="node" data-id="aFare">JsonFareFeedSource</button></div>
+        <div class="pair"><button class="node" data-id="pFx">FxRatePort</button><span class="arrow">←</span><button class="node" data-id="aFx">ConfigFxRateAdapter<small>stub</small></button></div>
+        <div class="pair"><button class="node" data-id="pSink">RecommendationSink</button><span class="arrow">→</span><button class="node" data-id="aSink">JsonRecommendationSink<small>uses RecommendationJson</small></button></div>
+      </div>
+    </div>
+  </div>
+  <div id="detail"><span class="mut">Click any element to see its responsibility, its neighbours and its tests.</span></div>
+</section>
+
+<section id="t2" class="tab">
+  <p class="mut">A working JavaScript copy of the decision rules in RecommendationEngine, run on the real fixtures (order: seats and hard limits, exchange rate, net saving, penalties, decision, fare-condition flags). Change the parameters and see the result. The Java code is the source of truth; this page is an explanation aid and can drift from it.</p>
+  <div class="pnrs" id="pnrs"></div>
+  <div class="cfg" id="cfg"></div>
+  <label class="mut"><input type="checkbox" id="nofx"> Simulate a missing exchange rate</label>
+  <div id="sim"></div>
+</section>
+
+<section id="t3" class="tab">
+  <h3>Direction of dependencies</h3>
+  <p><code>adapter</code> → <code>application</code> → <code>domain</code>. The core does not know that JSON, the CLI, HTTP or an exchange-rate source exist.</p>
+  <table>
+    <tr><th>Package</th><th>May import</th><th>May not import</th></tr>
+    <tr><td>domain</td><td>the JDK only</td><td>application, adapter, JSON libraries</td></tr>
+    <tr><td>application</td><td>domain</td><td>adapter</td></tr>
+    <tr><td>adapter.inbound / adapter.outbound</td><td>application (ports), domain (model)</td><td>each other's internals</td></tr>
+  </table>
+  <h3>Rules enforced by tests and by construction</h3>
+  <ul class="rules">
+    <li>An architecture test (ArchUnit) fails the build when <code>domain</code> imports anything from <code>application</code> or <code>adapter</code>, or any JSON library.</li>
+    <li>Money is only <code>Money</code> (<code>BigDecimal</code> plus currency). Adding USD to EUR throws.</li>
+    <li>A missing exchange rate is never guessed: the result is <code>NEEDS_REVIEW</code>.</li>
+    <li>Every number in a reason comes from the savings breakdown computed by code, never from a language model.</li>
+    <li>No LLM in the prototype. The boundary is described in DESIGN.md: a model could only choose among offers that already qualify, and only be more cautious than the code.</li>
+    <li>The JSON result holds the recommendations (<code>REBOOK</code>, <code>NEEDS_REVIEW</code>) with full detail; bookings we leave alone are only written to the log, unless <code>--all</code> or <code>?all=true</code>.</li>
+  </ul>
+  <h3>What is built, stubbed, and only described</h3>
+  <table>
+    <tr><th>Built and tested</th><th>Stubbed</th><th>Described in DESIGN.md only</th></tr>
+    <tr><td>matching, net saving, inconvenience model, fare-condition flags, decision, confidence, automation eligibility, JSON output, CLI, REST adapter, synthetic data generator</td><td>exchange rates (one static rate); policy values (fixed defaults)</td><td>LLM advisory step and its prompts, monitoring and daily digests per agency, multi-segment bookings, acting on a recommendation</td></tr>
+  </table>
+</section>
+</main>
+
+<script>
+/* ---------- Tab switching ---------- */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.id===b.dataset.tab));
+});
+
+/* ---------- Architecture data ---------- */
+const NODES={
+ cli:{n:'CliMain',pkg:'adapter.inbound.cli',role:'Entry point. Reads the two file paths (or the fixtures), calls ReviewBookingsUseCase, writes the recommendations as JSON to stdout and, to stderr, one KEEP line per booking left alone plus a summary. Flags: --all, --pretty. No business logic.',uses:['uc'],tests:'CliMainSpec: fixtures give the expected decisions, recommendations only by default, deterministic output, exit codes.'},
+ rest:{n:'RecommendationRestServer',pkg:'adapter.inbound.rest',role:'Thin stateless HTTP front on the same use case: GET /health, GET and POST /recommendations (a booking, an array, or {"pnrs":[...]}), ?all=true. Bad input gives a 400 with an explanation. Reads the fare snapshot once at start-up.',uses:['uc'],tests:'RecommendationRestServerSpec on a random port: all endpoints, bad input, methods, determinism.'},
+ uc:{n:'ReviewBookingsUseCase',pkg:'application.port.inbound',role:'Inbound port: "review the bookings and return the recommendations". The only thing the inbound adapters know.',uses:['svc'],tests:'Contract documented in Javadoc, exercised through the service.'},
+ svc:{n:'ReviewBookingsService',pkg:'application',role:'Orchestration: loads bookings and the fare snapshot, asks the recommender about each booking, collects the results. A failure on one booking becomes NEEDS_REVIEW with the reason and does not stop the others.',uses:['pBook','pFare','engine'],tests:'ReviewBookingsServiceSpec: fake ports, a failing recommender, a failing feed.'},
+ matcher:{n:'OfferMatcher',pkg:'domain.service',role:'Indexes offers by (origin, destination, departure date) once per fare snapshot. Returns the candidates for a booking, rejects offers with too few seats, and reports an unsupported itinerary (more than one segment goes to NEEDS_REVIEW).',uses:['model'],tests:'OfferMatcherSpec: each fixture booking, no offers, too few seats, several segments.'},
+ inconv:{n:'EquivalenceEvaluator + InconvenienceModel',pkg:'domain.service',role:'Compares the ticket with an offer. Hard limits (departs more than 1 h earlier or 4 h later, more than 1 extra stop) reject the offer. Percentage penalties price the rest of the inconvenience. Flags the fare conditions (cabin, baggage, refundability, higher change fee).',uses:['cfg','model'],tests:'InconvenienceModelSpec and EquivalenceEvaluatorSpec: tables of cases (Spock where:).'},
+ fxconv:{n:'CurrencyConverter',pkg:'domain.service',role:'Converts the offer price into the currency the traveller paid in through the exchange-rate interface. A missing rate gives an empty result, never a guessed one. Returns the rate and its source for the audit trail.',uses:['pFx','model'],tests:'CurrencyConverterSpec: same currency, EUR to USD, missing pair, buffer.'},
+ savings:{n:'SavingsCalculator',pkg:'domain.service',role:'Gross = (old price - new price) x passengers. The change fee comes from the existing ticket x passengers. Net = gross - fee. Everything in the ticket currency, with the parts exposed.',uses:['model'],tests:'SavingsCalculatorSpec: fixtures, 1 to 3 passengers, fee 0, offer more expensive.'},
+ engine:{n:'RecommendationEngine',pkg:'domain.service',role:'The deterministic core. For each candidate: hard limits, currency, net saving, required saving (base threshold of 5% of the fare paid + inconvenience penalties), fare-condition flags. Picks the offer with the largest margin among clean ones, else NEEDS_REVIEW if only blocked ones qualify. Builds confidence, automation eligibility, the rejected offers with reasons, the fee and rate used, and the snapshot time. Reasons come from templates.',uses:['matcher','inconv','fxconv','savings','cfg','model'],tests:'RecommendationEngineSpec: the 5 golden cases, thin margins, ties, missing rate, multi-segment.'},
+ model:{n:'Domain model',pkg:'domain.model',role:'Money (BigDecimal plus currency, arithmetic only within one currency), Booking, FareOffer, FareFeed, Recommendation, Decision, RiskFlag. Immutable, validated records.',uses:[],tests:'MoneySpec, ModelValidationSpec.'},
+ cfg:{n:'PolicyConfig',pkg:'domain.model',role:'Base threshold 5%, penalty weights (3%/h earlier, 1.5%/h later departure, 1%/h later arrival, 10% per extra stop, 3% other carrier, 5% next-day arrival or night travel), hard limits, the limit for automatic eligibility. Fixed defaults in the prototype, per client in production.',uses:[],tests:'Exercised through the engine and the inconvenience model.'},
+ pBook:{n:'BookingSource',pkg:'application.port.outbound',role:'Port: where the bookings come from.',uses:['aBook'],tests:'-'},
+ aBook:{n:'JsonBookingSource',pkg:'adapter.outbound.json',role:'Streams pnrs.json, maps to Booking, validates (missing field, bad currency, negative price). A malformed record is skipped with a warning. Its parse method is reused by the REST adapter.',uses:['model'],tests:'JsonSourcesSpec: fixtures, malformed records, totalPaid not equal to price x passengers.'},
+ pFare:{n:'FareFeedSource',pkg:'application.port.outbound',role:'Port: where the offers come from (with capturedAt).',uses:['aFare'],tests:'-'},
+ aFare:{n:'JsonFareFeedSource',pkg:'adapter.outbound.json',role:'Streams fares_feed.json, maps to FareOffer, carries capturedAt into every result.',uses:['model'],tests:'JsonSourcesSpec: fixtures, missing field, unknown currency.'},
+ pFx:{n:'FxRatePort',pkg:'application.port.outbound',role:'Port for exchange rates; extends the domain interface ExchangeRates so the domain never depends on the application. An external service in future, a stub today.',uses:['aFx'],tests:'-'},
+ aFx:{n:'ConfigFxRateAdapter',pkg:'adapter.outbound.fx',role:'Stub: fixed rates from configuration (1 EUR = 1.08 USD), source labelled STUB. A missing pair gives empty.',uses:['cfg'],tests:'ConfigFxRateAdapterSpec: pair present, pair missing, rate not positive.'},
+ pSink:{n:'RecommendationSink',pkg:'application.port.outbound',role:'Port: where the result goes.',uses:['aSink'],tests:'-'},
+ aSink:{n:'JsonRecommendationSink',pkg:'adapter.outbound.json',role:'Writes the recommendations as one JSON array, one element at a time, so a large result is never one in-memory document. Mapping shared with REST in RecommendationJson (money as exact strings). Delivery to the client is out of scope.',uses:['model'],tests:'Covered by CliMainSpec and the REST spec.'}
+};
+const nodeEls={};
+document.querySelectorAll('.node[data-id]').forEach(el=>{nodeEls[el.dataset.id]=el;el.onclick=()=>select(el.dataset.id)});
+function clearMarks(){Object.values(nodeEls).forEach(e=>e.classList.remove('sel','rel','step'))}
+function select(id){
+  clearMarks();const d=NODES[id];nodeEls[id].classList.add('sel');
+  d.uses.forEach(u=>nodeEls[u]&&nodeEls[u].classList.add('rel'));
+  const usedBy=Object.keys(NODES).filter(k=>NODES[k].uses.includes(id));
+  usedBy.forEach(u=>nodeEls[u].classList.add('rel'));
+  document.getElementById('detail').innerHTML=
+   '<h3>'+d.n+'</h3><div class="mut">'+d.pkg+'</div><p>'+d.role+'</p><dl>'+
+   '<dt>Uses</dt><dd>'+(d.uses.map(u=>NODES[u].n).join(', ')||'-')+'</dd>'+
+   '<dt>Used by</dt><dd>'+(usedBy.map(u=>NODES[u].n).join(', ')||'-')+'</dd>'+
+   '<dt>Tests</dt><dd>'+d.tests+'</dd></dl>';
+}
+/* ---------- Flow ---------- */
+const FLOW=[
+ {ids:['cli','rest','uc'],c:'1. The CLI or the REST adapter calls the use case "review the bookings".'},
+ {ids:['svc','pBook','aBook','pFare','aFare'],c:'2. The service loads the bookings and the fare snapshot through the ports (the adapters read JSON).'},
+ {ids:['engine','matcher'],c:'3. For each booking: match offers by route and date, reject offers without enough seats.'},
+ {ids:['inconv','cfg'],c:'4. Hard limits and inconvenience penalties (from the policy). An offer that breaks a limit is dropped before pricing.'},
+ {ids:['fxconv','pFx','aFx'],c:'5. An offer price in another currency is converted into the ticket currency. No rate: NEEDS_REVIEW.'},
+ {ids:['savings'],c:'6. Net = (old - new) x passengers - the old ticket\'s change fee x passengers.'},
+ {ids:['engine'],c:'7. Net against the required saving (5% of the fare + penalties). Best margin among clean offers; blocking flags give NEEDS_REVIEW.'},
+ {ids:['engine','model'],c:'8. Build the Recommendation: decision, reasons, rejected offers, rate and fee used, snapshot time, confidence, automation eligibility.'},
+ {ids:['pSink','aSink'],c:'9. Recommendations are written as JSON. Bookings we leave alone are only logged with their reasons. What happens next is out of scope.'}
+];
+let fi=-1;
+function showStep(i){
+  fi=Math.max(0,Math.min(FLOW.length-1,i));clearMarks();
+  FLOW[fi].ids.forEach(id=>nodeEls[id].classList.add('step'));
+  document.getElementById('cap').textContent=FLOW[fi].c;
+}
+document.getElementById('next').onclick=()=>showStep(fi+1);
+document.getElementById('prev').onclick=()=>showStep(fi<0?0:fi-1);
+document.getElementById('reset').onclick=()=>{fi=-1;clearMarks();document.getElementById('cap').textContent='Click an element or play the flow.'};
+document.getElementById('play').onclick=()=>{let i=0;showStep(0);const t=setInterval(()=>{i++;if(i>=FLOW.length){clearInterval(t);return}showStep(i)},1400)};
+
+/* ---------- Simulator: fixtures ---------- */
+const PNRS=[
+{pnr:'QX7T2A',pax:1,seg:{o:'JFK',d:'LAX',dep:'2026-08-15T08:00:00',arr:'2026-08-15T11:20:00',car:'AA',fn:'AA118',stops:0},cabin:'ECONOMY',paid:480,pp:480,cur:'USD',refundable:false,fee:100,bags:1},
+{pnr:'LM9P4C',pax:2,seg:{o:'SFO',d:'ORD',dep:'2026-09-02T13:30:00',arr:'2026-09-02T19:45:00',car:'UA',fn:'UA642',stops:0},cabin:'ECONOMY',paid:700,pp:350,cur:'USD',refundable:false,fee:75,bags:1},
+{pnr:'RT5K8B',pax:1,seg:{o:'LHR',d:'JFK',dep:'2026-08-20T10:15:00',arr:'2026-08-20T13:10:00',car:'BA',fn:'BA175',stops:0},cabin:'BUSINESS',paid:2200,pp:2200,cur:'EUR',refundable:true,fee:0,bags:2},
+{pnr:'ZC3N1D',pax:1,seg:{o:'MIA',d:'BOG',dep:'2026-10-10T22:05:00',arr:'2026-10-11T01:40:00',car:'AV',fn:'AV24',stops:0},cabin:'ECONOMY',paid:640,pp:640,cur:'USD',refundable:true,fee:0,bags:1},
+{pnr:'HB6W9E',pax:1,seg:{o:'SEA',d:'DEN',dep:'2026-08-30T06:45:00',arr:'2026-08-30T10:05:00',car:'AS',fn:'AS612',stops:0},cabin:'ECONOMY',paid:260,pp:260,cur:'USD',refundable:false,fee:150,bags:1}
+];
+const OFFERS=[
+{id:'OF-1001',o:'JFK',d:'LAX',day:'2026-08-15',car:'AA',fn:'AA118',dep:'2026-08-15T08:00:00',arr:'2026-08-15T11:20:00',stops:0,cabin:'ECONOMY',price:300,cur:'USD',refundable:false,fee:100,bags:1,seats:5},
+{id:'OF-2001',o:'SFO',d:'ORD',day:'2026-09-02',car:'UA',fn:'UA640',dep:'2026-09-02T13:10:00',arr:'2026-09-02T19:25:00',stops:0,cabin:'BASIC_ECONOMY',price:320,cur:'USD',refundable:false,fee:75,bags:0,seats:9},
+{id:'OF-3001',o:'LHR',d:'JFK',day:'2026-08-20',car:'BA',fn:'BA175',dep:'2026-08-20T10:15:00',arr:'2026-08-20T13:10:00',stops:0,cabin:'BUSINESS',price:2100,cur:'USD',refundable:true,fee:0,bags:2,seats:2},
+{id:'OF-4001',o:'MIA',d:'BOG',day:'2026-10-10',car:'AV',fn:'AV24',dep:'2026-10-10T22:05:00',arr:'2026-10-11T01:40:00',stops:0,cabin:'ECONOMY',price:500,cur:'USD',refundable:false,fee:0,bags:1,seats:4},
+{id:'OF-5001',o:'SEA',d:'DEN',day:'2026-08-30',car:'AS',fn:'AS612',dep:'2026-08-30T06:45:00',arr:'2026-08-30T10:05:00',stops:0,cabin:'ECONOMY',price:200,cur:'USD',refundable:false,fee:150,bags:1,seats:7},
+{id:'OF-5002',o:'SEA',d:'DEN',day:'2026-08-30',car:'F9',fn:'F9310',dep:'2026-08-30T21:20:00',arr:'2026-08-31T03:55:00',stops:1,cabin:'BASIC_ECONOMY',price:150,cur:'USD',refundable:false,fee:0,bags:0,seats:1}
+];
+const CABIN={BASIC_ECONOMY:0,ECONOMY:1,PREMIUM_ECONOMY:2,BUSINESS:3,FIRST:4};
+const CFG_DEF=[
+ ['base','Base threshold (% of fare paid)',5],['early','Earlier departure (% per hour)',3],['late','Later departure (% per hour)',1.5],
+ ['arrLate','Later arrival (% per hour)',1],['nextDay','Next-day arrival (%)',5],['night','Night departure or arrival (%)',5],
+ ['stop','Extra stop (% each)',10],['carrier','Different carrier (%)',3],
+ ['earlyMax','Limit: departs earlier by at most (h)',1],['lateMax','Limit: departs later by at most (h)',4],
+ ['stopMax','Limit: extra stops at most',1],['fx','Stub rate: 1 EUR = X USD',1.08]
+];
+const CFG={};CFG_DEF.forEach(d=>CFG[d[0]]=d[2]);
+
+/* ---------- Simulator: logic ---------- */
+const hrs=(a,b)=>(new Date(b)-new Date(a))/36e5;
+const hourOf=s=>+s.slice(11,13), dateOf=s=>s.slice(0,10);
+const r2=x=>Math.round(x*100)/100;
+function convert(amount,from,to,noFx){
+  if(from===to) return {v:amount,rate:null};
+  if(noFx) return null;
+  if(from==='USD'&&to==='EUR') return {v:amount/CFG.fx,rate:'1 EUR = '+CFG.fx+' USD'};
+  if(from==='EUR'&&to==='USD') return {v:amount*CFG.fx,rate:'1 EUR = '+CFG.fx+' USD'};
+  return null;
+}
+function evaluate(b,o,noFx){
+  const steps=[],r={id:o.id,state:'eval',steps,flags:[],pens:[]};
+  const s=b.seg,ccy=b.cur;
+  if(o.seats<b.pax){steps.push(['no','Not enough seats: '+o.seats+' available, '+b.pax+' needed.']);r.state='rejected';r.why='not enough seats';return r}
+  steps.push(['ok','Seats: '+o.seats+' >= '+b.pax+'.']);
+  const dep=hrs(s.dep,o.dep),arr=hrs(s.arr,o.arr),extra=o.stops-s.stops;
+  const lim=[];
+  if(dep<-CFG.earlyMax) lim.push('departs '+r2(-dep)+' h earlier (limit '+CFG.earlyMax+' h)');
+  if(dep>CFG.lateMax) lim.push('departs '+r2(dep)+' h later (limit '+CFG.lateMax+' h)');
+  if(extra>CFG.stopMax) lim.push(extra+' extra stop(s) (limit '+CFG.stopMax+')');
+  if(lim.length){steps.push(['no','Hard limit exceeded: '+lim.join('; ')+'. The offer is dropped whatever it saves.']);r.state='rejected';r.why='hard limit';return r}
+  steps.push(['ok','Hard limits: departure '+(dep>=0?'+':'')+r2(dep)+' h, arrival '+(arr>=0?'+':'')+r2(arr)+' h, extra stops '+extra+'.']);
+  const pc=convert(o.price,o.cur,ccy,noFx);
+  if(!pc){steps.push(['wn','No exchange rate '+o.cur+' to '+ccy+'. We do not guess.']);r.state='fx';return r}
+  const price=pc.v;
+  if(pc.rate) steps.push(['ok','Offer price '+o.price+' '+o.cur+' converted to '+r2(price)+' '+ccy+' ('+pc.rate+').']);
+  const gross=(b.pp-price)*b.pax,fee=b.fee*b.pax,net=gross-fee;
+  steps.push([net>0?'ok':'no','Net: (' +b.pp+' - '+r2(price)+') x '+b.pax+' - fee '+b.fee+' x '+b.pax+' = '+r2(net)+' '+ccy+'.']);
+  const p=[],add=(label,pct)=>{if(pct>0)p.push({label,pct,amt:pct/100*b.paid})};
+  if(dep<0) add('departs '+r2(-dep)+' h earlier',-dep*CFG.early);
+  if(dep>0) add('departs '+r2(dep)+' h later',dep*CFG.late);
+  if(arr>0) add('arrives '+r2(arr)+' h later',arr*CFG.arrLate);
+  if(dateOf(o.arr)!==dateOf(o.dep)&&dateOf(s.arr)===dateOf(s.dep)) add('arrives the next day',CFG.nextDay);
+  const nightO=hourOf(o.dep)<6||hourOf(o.arr)<6,nightB=hourOf(s.dep)<6||hourOf(s.arr)<6;
+  if(nightO&&!nightB) add('departs or arrives at night',CFG.night);
+  if(extra>0) add(extra+' extra stop(s)',extra*CFG.stop);
+  if(o.car!==s.car) add('different carrier',CFG.carrier);
+  const penAmt=p.reduce((a,x)=>a+x.amt,0),baseAmt=CFG.base/100*b.paid,req=baseAmt+penAmt;
+  steps.push(['ok','Required saving: base threshold '+r2(baseAmt)+' + penalties '+r2(penAmt)+' = '+r2(req)+' '+ccy+(p.length?' ('+p.map(x=>x.label+' '+r2(x.pct)+'%').join(', ')+')':' (no inconvenience)')+'.']);
+  r.pens=p;r.net=net;r.req=req;r.margin=net-req;
+  const f=[];
+  if(CABIN[o.cabin]<CABIN[b.cabin]) f.push(['CABIN_DOWNGRADE','B']);
+  if(o.bags<b.bags) f.push(['BAGGAGE_LOSS','B']);
+  if(b.refundable&&!o.refundable) f.push(['REFUNDABILITY_LOSS','B']);
+  if(o.fee>b.fee) f.push(['HIGHER_CHANGE_FEE','W']);
+  r.flags=f;
+  if(net<req){steps.push(['no','Net '+r2(net)+' < required '+r2(req)+'. The offer is not worth it.']);r.state='unprofitable';r.why='net below the required saving';
+    if(f.length) steps.push(['wn','Also fare-condition flags: '+f.map(x=>x[0]).join(', ')+'.']);return r}
+  steps.push(['ok','Net '+r2(net)+' >= required '+r2(req)+' (margin '+r2(net-req)+').']);
+  if(f.length) steps.push(['wn','Fare-condition flags: '+f.map(x=>x[0]+(x[1]==='B'?' (blocking)':' (warning)')).join(', ')+'.']);
+  r.state='qualifies';r.ccy=ccy;return r;
+}
+function decide(b,evals){
+  const q=evals.filter(e=>e.state==='qualifies');
+  const clean=q.filter(e=>!e.flags.some(f=>f[1]==='B')).sort((a,c)=>c.margin-a.margin);
+  const blk=q.filter(e=>e.flags.some(f=>f[1]==='B')).sort((a,c)=>c.margin-a.margin);
+  if(!evals.length) return {d:'DO_NOT_REBOOK',why:'No offers for this route and date.'};
+  if(clean.length) return {d:'REBOOK',o:clean[0],why:'Best offer without blocking flags, margin '+r2(clean[0].margin)+' '+b.cur+'.'};
+  if(blk.length) return {d:'NEEDS_REVIEW',o:blk[0],why:'The offer is worth it (net '+r2(blk[0].net)+' '+b.cur+') but worsens the fare conditions: '+blk[0].flags.filter(f=>f[1]==='B').map(f=>f[0]).join(', ')+'. A human decides.'};
+  if(evals.some(e=>e.state==='fx')) return {d:'NEEDS_REVIEW',why:'No exchange rate, so the price cannot be compared.'};
+  return {d:'DO_NOT_REBOOK',why:'No offer is worth it after the change fee and the inconvenience.'};
+}
+/* ---------- Simulator: UI ---------- */
+let curPnr='QX7T2A';
+function buildCfg(){
+  const box=document.getElementById('cfg');
+  box.innerHTML=CFG_DEF.map(d=>'<label>'+d[1]+'<input type="number" step="0.1" data-k="'+d[0]+'" value="'+CFG[d[0]]+'"></label>').join('');
+  box.querySelectorAll('input').forEach(i=>i.oninput=()=>{const v=parseFloat(i.value);if(!isNaN(v)){CFG[i.dataset.k]=v;renderSim()}});
+}
+function buildPnrs(){
+  const box=document.getElementById('pnrs');
+  box.innerHTML=PNRS.map(p=>'<button class="btn'+(p.pnr===curPnr?' on':'')+'" data-p="'+p.pnr+'">'+p.pnr+' · '+p.seg.o+'→'+p.seg.d+'</button>').join('');
+  box.querySelectorAll('button').forEach(b=>b.onclick=()=>{curPnr=b.dataset.p;buildPnrs();renderSim()});
+}
+function renderSim(){
+  const b=PNRS.find(p=>p.pnr===curPnr),noFx=document.getElementById('nofx').checked;
+  const offers=OFFERS.filter(o=>o.o===b.seg.o&&o.d===b.seg.d&&o.day===b.seg.dep.slice(0,10));
+  const evals=offers.map(o=>evaluate(b,o,noFx)),dec=decide(b,evals);
+  let h='<div class="card"><h4>Booking '+b.pnr+'</h4>'+b.seg.fn+' '+b.seg.o+'→'+b.seg.d+', '+b.seg.dep.replace('T',' ').slice(0,16)+' – '+b.seg.arr.replace('T',' ').slice(0,16)+
+   ' · '+b.pax+' passenger(s) · '+b.cabin+' · paid '+b.paid+' '+b.cur+' (change fee '+b.fee+' per person, '+(b.refundable?'refundable':'non-refundable')+', bags: '+b.bags+')</div>';
+  evals.forEach((e,i)=>{const o=offers[i];
+    h+='<div class="card"><h4>Offer '+o.id+' · '+o.fn+' · '+o.cabin+' · '+o.price+' '+o.cur+'</h4><ul class="steps">'+
+      e.steps.map(s=>'<li class="'+s[0]+'">'+s[1]+'</li>').join('')+'</ul></div>'});
+  if(!evals.length) h+='<div class="card">No offers for this booking.</div>';
+  h+='<div class="final"><span class="badge b-'+dec.d+'">'+dec.d+'</span> '+(dec.o?'<b>'+dec.o.id+'</b> ':'')+'<span>'+dec.why+'</span>'+
+     (dec.d==='DO_NOT_REBOOK'?'<div class="mut">Not part of the JSON result: this booking is only written to the log with the reasons above.</div>':'')+'</div>';
+  document.getElementById('sim').innerHTML=h;
+}
+document.getElementById('nofx').onchange=renderSim;
+buildCfg();buildPnrs();renderSim();
+</script>
+</body>
+</html>
